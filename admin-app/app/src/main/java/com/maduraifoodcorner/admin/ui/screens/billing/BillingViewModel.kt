@@ -46,6 +46,10 @@ data class CartLineItem(
     /** True if this item is a Special Offer (₹99 SPECIAL etc.) — excluded from percentage discount */
     val isSpecialOffer: Boolean
         get() = item.itemType == "offer"
+
+    /** True if this item is a Parcel packaging charge — excluded from percentage discount */
+    val isParcel: Boolean
+        get() = item.itemType == "parcel"
 }
 
 sealed class BillingState {
@@ -91,6 +95,12 @@ class BillingViewModel @Inject constructor(
     private val _isOfflineMode = MutableStateFlow(false)
     val isOfflineMode: StateFlow<Boolean> = _isOfflineMode.asStateFlow()
 
+    companion object {
+        const val PARCEL_ITEM_ID = "parcel-charge-10"
+        const val PARCEL_ITEM_NAME = "Parcel"
+        const val PARCEL_ITEM_PRICE = 10.0
+    }
+
     /**
      * Live discount breakdown computed from cart + settings.
      * Updated whenever cart or settings changes.
@@ -98,16 +108,18 @@ class BillingViewModel @Inject constructor(
     data class DiscountBreakdown(
         val eligibleSubtotal: Double,        // food + combo items only
         val specialOfferSubtotal: Double,    // special offer items only
+        val parcelSubtotal: Double,          // parcel charge items only
         val discountPercent: Double,         // applied percentage (0 if not eligible)
         val discountAmount: Double,          // ₹ discount = eligibleSubtotal × discountPercent / 100
-        val grandTotal: Double,             // (eligibleSubtotal - discountAmount) + specialOfferSubtotal
+        val grandTotal: Double,             // (eligibleSubtotal - discountAmount) + specialOfferSubtotal + parcelSubtotal
         val isDiscountEnabled: Boolean,
         val minimumAmount: Double
     )
 
     val discountBreakdown: StateFlow<DiscountBreakdown> = combine(_cartItems, _settings) { cart, s ->
-        val eligible = cart.filter { !it.isSpecialOffer }.sumOf { it.lineTotal }
+        val eligible = cart.filter { !it.isSpecialOffer && !it.isParcel }.sumOf { it.lineTotal }
         val offerTotal = cart.filter { it.isSpecialOffer }.sumOf { it.lineTotal }
+        val parcelTotal = cart.filter { it.isParcel }.sumOf { it.lineTotal }
 
         val discountEnabled = s?.order_discount_enabled ?: false
         val minAmt = s?.tier1_min_amount ?: 0.0
@@ -115,11 +127,12 @@ class BillingViewModel @Inject constructor(
 
         val appliedPct = if (discountEnabled && pct > 0 && minAmt > 0 && eligible >= minAmt) pct else 0.0
         val discountAmt = Math.round(eligible * appliedPct / 100 * 100.0) / 100.0
-        val grand = Math.max(0.0, eligible - discountAmt) + offerTotal
+        val grand = Math.max(0.0, eligible - discountAmt) + offerTotal + parcelTotal
 
         DiscountBreakdown(
             eligibleSubtotal = Math.round(eligible * 100.0) / 100.0,
             specialOfferSubtotal = Math.round(offerTotal * 100.0) / 100.0,
+            parcelSubtotal = Math.round(parcelTotal * 100.0) / 100.0,
             discountPercent = appliedPct,
             discountAmount = discountAmt,
             grandTotal = Math.round(grand * 100.0) / 100.0,
@@ -129,7 +142,7 @@ class BillingViewModel @Inject constructor(
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
-        initialValue = DiscountBreakdown(0.0, 0.0, 0.0, 0.0, 0.0, false, 0.0)
+        initialValue = DiscountBreakdown(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, 0.0)
     )
 
     init {
@@ -267,6 +280,25 @@ class BillingViewModel @Inject constructor(
         _cartItems.value = current
     }
 
+    fun addParcelToCart() {
+        val parcelCatalogItem = PosCatalogItem(
+            id = PARCEL_ITEM_ID,
+            name = PARCEL_ITEM_NAME,
+            category = "Parcel",
+            itemType = "parcel",
+            price = PARCEL_ITEM_PRICE,
+            offerPrice = null,
+            isAvailable = true,
+            originalFood = FoodItem(
+                id = PARCEL_ITEM_ID,
+                name = PARCEL_ITEM_NAME,
+                category = "Parcel",
+                price = PARCEL_ITEM_PRICE
+            )
+        )
+        addItemToCart(parcelCatalogItem)
+    }
+
     fun incrementQuantity(itemId: String) {
         val current = _cartItems.value.toMutableList()
         val index = current.indexOfFirst { it.item.id == itemId }
@@ -340,7 +372,7 @@ class BillingViewModel @Inject constructor(
                 )
             }
 
-            val rawSubtotal = breakdown.eligibleSubtotal + breakdown.specialOfferSubtotal
+            val rawSubtotal = breakdown.eligibleSubtotal + breakdown.specialOfferSubtotal + breakdown.parcelSubtotal
 
             val localOrder = Order(
                 id = UUID.randomUUID().toString(),

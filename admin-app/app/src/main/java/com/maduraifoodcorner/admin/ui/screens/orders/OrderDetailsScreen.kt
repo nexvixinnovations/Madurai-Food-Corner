@@ -137,7 +137,9 @@ fun OrderDetailsScreen(
                         ) {
                             Column {
                                 Text(
-                                    text = item.food_items?.name ?: item.combos?.name ?: "Food Item",
+                                    text = item.food_items?.name
+                                        ?: item.combos?.name
+                                        ?: if (item.food_item_id == null && item.combo_id == null) "Parcel" else "Food Item",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp
                                 )

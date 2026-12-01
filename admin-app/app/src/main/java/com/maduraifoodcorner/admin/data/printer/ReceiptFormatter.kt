@@ -58,7 +58,9 @@ object ReceiptFormatter {
 
         // Line Items
         order.order_items.forEach { item ->
-            val rawName = item.food_items?.name ?: item.combos?.name ?: "Food Item"
+            val rawName = item.food_items?.name
+                ?: item.combos?.name
+                ?: if (item.food_item_id == null && item.combo_id == null) "Parcel" else "Food Item"
             val itemName = if (rawName.length > 15) rawName.take(15) else rawName.padEnd(15)
             val qtyStr = item.quantity.toString().padStart(3)
             val amtStr = String.format("Rs.%.0f", item.line_total).padStart(14)

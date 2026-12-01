@@ -57,6 +57,7 @@ fun BillingScreen(
 
     val eligibleSubtotal = discountBreakdown.eligibleSubtotal
     val specialOfferSubtotal = discountBreakdown.specialOfferSubtotal
+    val parcelSubtotal = discountBreakdown.parcelSubtotal
     val discountPct = discountBreakdown.discountPercent.toInt()
     val discountAmt = discountBreakdown.discountAmount
     val grandTotal = discountBreakdown.grandTotal
@@ -65,43 +66,100 @@ fun BillingScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // ─── Parcel - Rs 10 Quick Add Header at Top of Heading ───
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Counter POS Billing", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                            if (isOfflineMode) {
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Surface(
-                                    color = Color(0xFFFFF3E0),
-                                    shape = RoundedCornerShape(4.dp)
-                                ) {
-                                    Text(
-                                        "OFFLINE",
-                                        color = Color(0xFFE65100),
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                                    )
+                            Icon(
+                                imageVector = Icons.Default.TakeoutDining,
+                                contentDescription = "Parcel",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Parcel - Rs 10",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+
+                        Button(
+                            onClick = {
+                                viewModel.addParcelToCart()
+                                Toast.makeText(context, "Parcel (Rs. 10) added to cart", Toast.LENGTH_SHORT).show()
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            modifier = Modifier.height(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Parcel",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                TopAppBar(
+                    windowInsets = WindowInsets(0, 0, 0, 0),
+                    title = {
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Counter POS Billing", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                if (isOfflineMode) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Surface(
+                                        color = Color(0xFFFFF3E0),
+                                        shape = RoundedCornerShape(4.dp)
+                                    ) {
+                                        Text(
+                                            "OFFLINE",
+                                            color = Color(0xFFE65100),
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onOpenDrawer) {
+                            Icon(Icons.Default.Menu, contentDescription = "Drawer")
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { showOrderPickerSheet = true }) {
+                            Icon(Icons.Default.CloudDownload, contentDescription = "Load Website Orders")
+                        }
+                        IconButton(onClick = { viewModel.loadData() }) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Refresh Catalog")
+                        }
                     }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onOpenDrawer) {
-                        Icon(Icons.Default.Menu, contentDescription = "Drawer")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { showOrderPickerSheet = true }) {
-                        Icon(Icons.Default.CloudDownload, contentDescription = "Load Website Orders")
-                    }
-                    IconButton(onClick = { viewModel.loadData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh Catalog")
-                    }
-                }
-            )
+                )
+            }
         }
     ) { padding ->
         Column(
@@ -433,6 +491,16 @@ fun BillingScreen(
                                             ) {
                                                 Text("Special Offers:", fontSize = 12.sp, color = Color.Gray, modifier = Modifier.weight(1f))
                                                 Text("₹${"%.2f".format(specialOfferSubtotal)}", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFFE65100))
+                                            }
+                                        }
+
+                                        if (parcelSubtotal > 0) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text("Parcel Charges:", fontSize = 12.sp, color = Color.Gray, modifier = Modifier.weight(1f))
+                                                Text("₹${"%.2f".format(parcelSubtotal)}", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                                             }
                                         }
 

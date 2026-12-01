@@ -101,8 +101,9 @@ class PricingService {
     const isParcel = normalizedOrderType === 'parcel' || normalizedOrderType === 'takeaway' || normalizedOrderType === 'take away';
 
     for (const item of items) {
-      if (!item || !item.id) continue;
+      if (!item) continue;
       const itemType = (item.type || 'food').toLowerCase();
+      if (!item.id && itemType !== 'parcel') continue;
       const qty = parseInt(item.quantity || 1, 10);
       if (isNaN(qty) || qty <= 0) continue;
 
@@ -215,6 +216,24 @@ class PricingService {
           line_total: lineTotal,
           item_name: offer.title,
           item_type: 'offer',
+        });
+      } else if (itemType === 'parcel') {
+        // ─── PARCEL CHARGE ITEM (NOT eligible for percentage discount) ───
+        const unitPrice = (item.unit_price !== undefined && parseFloat(item.unit_price) > 0)
+          ? parseFloat(item.unit_price)
+          : 10;
+        const lineTotal = this.round2(unitPrice * qty);
+        specialOfferSubtotal += lineTotal; // Non-discountable charge
+
+        calculatedLineItems.push({
+          food_item_id: null,
+          combo_id: null,
+          special_offer_id: null,
+          quantity: qty,
+          unit_price: unitPrice,
+          line_total: lineTotal,
+          item_name: 'Parcel',
+          item_type: 'parcel',
         });
       }
     }

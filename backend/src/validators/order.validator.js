@@ -37,10 +37,11 @@ const validateCreateOrder = (data) => {
   } else {
     const itemErrors = [];
     data.items.forEach((item, index) => {
-      if (!item.type || !['food', 'combo', 'offer'].includes(item.type.toLowerCase())) {
-        itemErrors.push(`Item at index ${index} must have type 'food', 'combo', or 'offer'.`);
+      const itemType = item.type ? item.type.toLowerCase() : '';
+      if (!itemType || !['food', 'combo', 'offer', 'parcel'].includes(itemType)) {
+        itemErrors.push(`Item at index ${index} must have type 'food', 'combo', 'offer', or 'parcel'.`);
       }
-      if (!item.id || !isValidUuid(item.id)) {
+      if (itemType !== 'parcel' && (!item.id || !isValidUuid(item.id))) {
         itemErrors.push(`Item at index ${index} must have a valid item id UUID.`);
       }
       const qty = parseInt(item.quantity, 10);
